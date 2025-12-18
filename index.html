@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kalkulator Pangkat & Akar (History)</title>
+
+  <style>
+    :root{--bg:#0f1724;--panel:#0b1220;--accent:#4f46e5;--muted:#94a3b8;--glass: rgba(255,255,255,0.04)}
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:system-ui}
+    body{background:#071027;color:#e6eef8;display:flex;align-items:center;justify-content:center;padding:24px}
+
+    .card{width:min(980px,100%);display:grid;grid-template-columns:1fr 360px;gap:20px;background:var(--panel);padding:20px;border-radius:14px}
+    .left,.right{padding:14px;border-radius:10px;background:rgba(255,255,255,.03)}
+
+    .screen{padding:10px;border-radius:8px;background:rgba(255,255,255,.04)}
+    .display{width:100%;background:none;border:none;color:#94a3b8;text-align:right}
+    .result{font-size:28px;text-align:right;font-weight:600}
+
+    .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+    .key{padding:16px;border:none;border-radius:10px;background:rgba(255,255,255,.06);color:white;font-size:18px;cursor:pointer}
+    .operator{background:#4f46e5}
+    .equal{grid-column:span 2;background:#06b6d4;color:#022;font-weight:700}
+
+    .history{flex:1;overflow:auto;margin-top:10px}
+    .hist-item{padding:8px;border-bottom:1px solid rgba(255,255,255,.08)}
+    .expr{color:#94a3b8;font-size:13px}
+    .res{font-weight:600}
+
+    .btn{padding:6px 10px;border:none;border-radius:6px;background:#334155;color:white;cursor:pointer}
+    .danger{background:#dc2626}
+
+    @media(max-width:900px){
+      .card{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+
+<body>
+<div class="card">
+
+  <!-- KALKULATOR -->
+  <div class="left">
+    <div class="screen">
+      <input id="expr" class="display" readonly />
+      <div id="result" class="result">0</div>
+    </div>
+
+    <div class="keys">
+      <button class="key" data-val="7">7</button>
+      <button class="key" data-val="8">8</button>
+      <button class="key" data-val="9">9</button>
+      <button class="key operator" data-val="/">÷</button>
+
+      <button class="key" data-val="4">4</button>
+      <button class="key" data-val="5">5</button>
+      <button class="key" data-val="6">6</button>
+      <button class="key operator" data-val="*">×</button>
+
+      <button class="key" data-val="1">1</button>
+      <button class="key" data-val="2">2</button>
+      <button class="key" data-val="3">3</button>
+      <button class="key operator" data-val="-">−</button>
+
+      <button class="key" data-val="0">0</button>
+      <button class="key" data-val=".">.</button>
+      <button class="key" id="clear">C</button>
+      <button class="key operator" data-val="+">+</button>
+
+      <button class="key operator" data-val="^">^</button>
+      <button class="key operator" data-val="√">√</button>
+      <button class="key" data-val="(">(</button>
+      <button class="key" data-val=")">)</button>
+
+      <button class="key equal" id="eval">=</button>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="right">
+    <div style="display:flex;justify-content:space-between">
+      <strong>History</strong>
+      <button class="btn danger" id="clearAll">Hapus</button>
+    </div>
+    <div class="history" id="history"></div>
+  </div>
+
+</div>
+
+<script>
+(() => {
+  const exprEl = document.getElementById('expr');
+  const resEl  = document.getElementById('result');
+  const histEl = document.getElementById('history');
+  const LS = 'calc_hist';
+
+  let current = '';
+
+  function safeEval(exp){
+    if(!/^[0-9+\-*/().,^√\s]+$/.test(exp))
+      throw 'Invalid';
+
+    let s = exp.replace(/,/g,'.');
+
+    // pangkat
+    s = s.replace(/(\d+(\.\d+)?|\))\s*\^\s*(\d+(\.\d+)?|\()/g,'$1**$3');
+
+    // akar
+    s = s.replace(/√\s*(\d+(\.\d+)?|\()/g,'Math.sqrt($1');
+
+    return Function('return '+s)();
+  }
+
+  function update(){
+    exprEl.value = current;
+    try{
+      resEl.textContent = current ? safeEval(current) : '0';
+    }catch{
+      resEl.textContent = 'Error';
+    }
+  }
+
+  function loadHist(){
+    return JSON.parse(localStorage.getItem(LS)||'[]');
+  }
+
+  function saveHist(arr){
+    localStorage.setItem(LS,JSON.stringify(arr));
+  }
+
+  function addHist(e,r){
+    const h = loadHist();
+    h.unshift({e,r});
+    saveHist(h.slice(0,100));
+    renderHist();
+  }
+
+  function renderHist(){
+    const h = loadHist();
+    histEl.innerHTML = '';
+    h.forEach(x=>{
+      const d = document.createElement('div');
+      d.className='hist-item';
+      d.innerHTML=`<div class="expr">${x.e}</div><div class="res">${x.r}</div>`;
+      histEl.appendChild(d);
+    });
+  }
+
+  document.querySelectorAll('.key[data-val]').forEach(b=>{
+    b.onclick=()=>{current+=b.dataset.val;update();}
+  });
+
+  document.getElementById('clear').onclick=()=>{current='';update();}
+  document.getElementById('eval').onclick=()=>{
+    try{
+      const r=safeEval(current);
+      resEl.textContent=r;
+      addHist(current,r);
+    }catch{resEl.textContent='Error'}
+  };
+
+  document.getElementById('clearAll').onclick=()=>{
+    localStorage.removeItem(LS);
+    renderHist();
+  };
+
+  renderHist();
+  update();
+})();
+</script>
+</body>
+</html>
